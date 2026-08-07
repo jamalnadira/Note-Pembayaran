@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nota Pembayaran JanStore22</title>
+
+    <!-- PWA Manifest & Theme -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#000000">
+
+    <!-- Pustaka html2canvas & html2pdf -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            color: #000;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            width: 100%;
+            min-height: 100vh;
+            background-color: #f4f4f4;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 10px 0;
+        }
+
+        .page-wrapper {
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 0 10px;
+        }
+
+        .nota-container {
+            width: 100%;
+            max-width: 550px;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        .outer-border {
+            border: 2px solid #000;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            position: relative;
+        }
+
+        /* Styling Input Form */
+        input[type="text"], textarea {
+            border: none;
+            outline: none;
+            background: transparent;
+            width: 100%;
+            font-family: "Georgia", "Times New Roman", serif;
+            color: inherit;
+            padding: 0;
+            margin: 0;
+            display: block;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        input:focus, textarea:focus {
+            background-color: transparent !important;
+            box-shadow: none !important;
+            outline: none !important;
+        }
+
+        /* Styling khusus saat nota dikunci (locked) */
+        .is-locked input[readonly]:not(.signature-name-input), 
+        .is-locked textarea[readonly] {
+            cursor: not-allowed;
+            user-select: none;
+        }
+
+        .is-locked input[type="checkbox"] {
+            pointer-events: none;
+        }
+
+        /* Banner Status Terkunci */
+        .lock-banner {
+            display: none;
+            background-color: #ffebee;
+            color: #c62828;
+            font-size: 11px;
+            font-weight: bold;
+            text-align: center;
+            padding: 4px;
+            border-bottom: 1px solid #ffcdd2;
+        }
+
+        .is-locked .lock-banner {
+            display: block;
+        }
+
+        /* Wrapper khusus kolom dengan prefix "Rp." */
+        .currency-wrapper {
+            display: flex;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .currency-prefix {
+            font-family: "Georgia", "Times New Roman", serif;
+            font-size: clamp(9px, 2.2vw, 11px);
+            margin-right: 1px;
+            white-space: nowrap;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        /* Tampilan Teks Status Lunas */
+        .lunas-status {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+            font-weight: 900 !important;
+            color: #2e7d32 !important;
+            letter-spacing: 0.5px;
+            font-size: clamp(9.5px, 2.4vw, 12px) !important;
+        }
+
+        /* Header Section */
+        .header {
+            padding: 12px 15px 10px 15px;
+            position: relative;
+            border-bottom: 2px solid #000;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: clamp(18px, 5vw, 24px);
+            font-weight: 900;
+            letter-spacing: 0.5px;
+            line-height: 1.1;
+        }
+
+        /* Tombol Aksi */
+        .action-buttons {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn-export {
+            background-color: #000;
+            color: #fff;
+            border: none;
+            padding: 5px 8px;
+            font-size: clamp(9px, 2.1vw, 11px);
+            font-weight: 700;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            transition: background-color 0.2s, transform 0.1s;
+            user-select: none;
+        }
+
+        .btn-export:active {
+            transform: scale(0.96);
+            background-color: #333;
+        }
+
+        .btn-lock {
+            background-color: #d32f2f;
+        }
+
+        .btn-lock.locked {
+            background-color: #388e3c;
+        }
+
+        /* Customer Info Section */
+        .info-section {
+            padding: 8px 12px;
+            border-bottom: 2px solid #000;
+            display: flex;
+            justify-content: space-between;
+            font-size: clamp(10px, 2.6vw, 12px);
+            font-weight: 700;
+            flex-shrink: 0;
+            gap: 10px;
+        }
+
+        .info-left {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            width: 52%;
+            justify-content: flex-end;
+        }
+
+        .info-right {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            width: 35%;
+            justify-content: flex-end;
+        }
+
+        .info-row {
+            display: flex;
+            align-items: center;
+        }
+
+        .info-label-left {
+            width: 40px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .info-label-right {
+            width: 20px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .info-colon {
+            margin: 0 4px 0 1px;
+            flex-shrink: 0;
+        }
+
+        .info-input {
+            font-weight: 600;
+            padding-left: 2px;
+            font-size: 1.05em;
+            flex-grow: 1;
+        }
+
+        /* Baris Kosong Pembatas */
+        .empty-row {
+            height: 12px;
+            border-bottom: 2px solid #000;
+            flex-shrink: 0;
+        }
+
+        /* Table Section */
+        .table-wrapper {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .items-table th, .items-table td {
+            border-right: 2px solid #000;
+            border-bottom: 2px solid #000;
+            padding: 4px 2px;
+            font-size: clamp(10px, 2.4vw, 12px);
+            text-align: center;
+            vertical-align: middle;
+            position: relative;
+        }
+
+        .items-table th:last-child, .items-table td:last-child {
+            border-right: none;
+        }
+
+        .items-table th {
+            font-weight: 800;
+            height: 28px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #fafafa;
+        }
+
+        .items-table td {
+            height: 28px;
+        }
+
+        .table-input {
+            text-align: center;
+            font-size: clamp(10px, 2.5vw, 12px);
+            height: 100%;
+        }
+
+        .table-input.left-align {
+            text-align: left;
+            padding-left: 2px;
+        }
+
+        .table-input.currency-input {
+            text-align: left;
+            font-size: clamp(9.5px, 2.2vw, 11px);
+        }
+
+        /* Width Kolom Tabel */
+        .col-no { width: 8%; font-weight: 700; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+        .col-nama { width: 35%; }
+        .col-jumlah { width: 12%; }
+        .col-harga { width: 22%; }
+        .col-total { width: 23%; }
+
+        /* Footer Section */
+        .footer-section {
+            display: flex;
+            position: relative;
+            flex-shrink: 0;
+            background: #fff;
+            border-bottom: 2px solid #000;
+        }
+
+        .payment-info {
+            width: 45%;
+            padding: 8px 8px 8px 10px;
+            font-size: clamp(8.5px, 2.2vw, 10.5px);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .payment-title {
+            font-weight: 800;
+            font-size: clamp(9px, 2.3vw, 11px);
+            margin-bottom: 4px;
+        }
+
+        /* Option Checkbox Cash / Bank */
+        .payment-options {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: 700;
+            cursor: pointer;
+            user-select: none;
+            font-size: clamp(9px, 2.2vw, 11px);
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+            accent-color: #000;
+        }
+
+        /* Container Bank Details (Show/Hide) */
+        .bank-details-container {
+            display: none;
+            flex-direction: column;
+            margin-top: 2px;
+            padding-top: 4px;
+            border-top: 1px dashed #aaa;
+        }
+
+        .bank-details-container.active {
+            display: flex;
+        }
+
+        .account-input {
+            font-size: 1.05em;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .bank-details-input {
+            font-size: 0.95em;
+            line-height: 1.2;
+            resize: none;
+            height: 2.8em;
+            white-space: pre-wrap;
+        }
+
+        .totals-section {
+            width: 55%;
+            border-left: 2px solid #000;
+            padding: 8px 10px;
+            font-size: clamp(9px, 2.3vw, 11.5px);
+            font-weight: 700;
+        }
+
+        .total-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .total-label {
+            width: 65px;
+            flex-shrink: 0;
+            font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: clamp(8.5px, 2.2vw, 11px);
+            white-space: nowrap;
+        }
+
+        .totals-section .currency-prefix {
+            font-size: clamp(9px, 2.2vw, 11px);
+        }
+
+        .totals-section .currency-input {
+            font-size: clamp(9.5px, 2.4vw, 12px);
+            font-weight: 700;
+        }
+
+        .terimakasih-container {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            margin-top: 6px;
+            justify-content: flex-end;
+        }
+
+        .terimakasih-text {
+            font-weight: 900;
+            font-size: clamp(7.5px, 2vw, 10px);
+            letter-spacing: 0.5px;
+        }
+
+        .terimakasih-line {
+            width: 25px;
+            height: 2px;
+            background-color: #000;
+        }
+
+        /* Signature Section (Canvas Coret Tangan) */
+        .signature-section {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: #fff;
+            gap: 10px;
+        }
+
+        .signature-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 48%;
+            font-size: clamp(9px, 2.2vw, 11px);
+            font-weight: 700;
+            position: relative;
+        }
+
+        .signature-title {
+            margin-bottom: 2px;
+            align-self: flex-start;
+        }
+
+        .canvas-wrapper {
+            width: 100%;
+            height: 55px;
+            border: 1px dashed #777;
+            background-color: #fdfdfd;
+            position: relative;
+            border-radius: 3px;
+        }
+
+        canvas.sig-canvas {
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+            cursor: crosshair;
+            display: block;
+        }
+
+        .btn-clear-sig {
+            position: absolute;
+            top: 2px;
+            right: 2px;
+            font-size: 8px;
+            background: #eee;
+            border: 1px solid #ccc;
+            padding: 1px 4px;
+            cursor: pointer;
+            border-radius: 2px;
+            z-index: 5;
+        }
+
+        .signature-name-input {
+            width: 100%;
+            text-align: center;
+            border-bottom: 1px solid #000 !important;
+            font-size: clamp(9px, 2.2vw, 11px);
+            font-weight: 600;
+            margin-top: 4px;
+            padding-bottom: 1px;
+        }
+
+        /* ==========================================
+           MODAL PIN KEAMANAN MEWAH & MENAWAN (LUXURY)
+           ========================================== */
+        #auth-modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 15, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 99999;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: opacity 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .auth-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(240, 242, 245, 0.9));
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(0, 0, 0, 0.05);
+            width: 320px;
+            border-radius: 24px;
+            padding: 30px 24px;
+            text-align: center;
+            transform: scale(0.9) translateY(20px);
+            transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        #auth-modal.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        #auth-modal.show .auth-card {
+            transform: scale(1) translateY(0);
+        }
+
+        .auth-icon-lock {
+            font-size: 32px;
+            margin-bottom: 10px;
+        }
+
+        .auth-card h3 {
+            font-size: 17px;
+            font-weight: 800;
+            color: #111;
+            margin-bottom: 6px;
+            letter-spacing: -0.2px;
+        }
+
+        .auth-subtitle {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 22px;
+        }
+
+        .pin-dot-container {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .pin-dot {
+            width: 14px;
+            height: 14px;
+            border: 2px solid #cbd5e1;
+            border-radius: 50%;
+            background: transparent;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .pin-dot.active {
+            border-color: #0f172a;
+            background: #0f172a;
+            transform: scale(1.15);
+            box-shadow: 0 0 10px rgba(15, 23, 42, 0.3);
+        }
+
+        .pin-dot.error {
+            border-color: #ef4444;
+            background: #ef4444;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-4px); }
+            40%, 80% { transform: translateX(4px); }
+        }
+
+        .num-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .num-btn {
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            padding: 16px 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: #1e293b;
+            border-radius: 16px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+            transition: all 0.15s ease;
+            user-select: none;
+        }
+
+        .num-btn:active {
+            background: #e2e8f0;
+            transform: scale(0.93);
+            box-shadow: none;
+        }
+
+        .num-btn.action-clear {
+            font-size: 14px;
+            font-weight: 800;
+            color: #dc2626;
+            background: rgba(239, 68, 68, 0.08);
+        }
+
+        .num-btn.action-ok {
+            font-size: 14px;
+            font-weight: 800;
+            color: #16a34a;
+            background: rgba(34, 197, 94, 0.08);
+        }
+
+        .auth-close-text {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 5px;
+            margin-top: 5px;
+            transition: color 0.2s;
+        }
+
+        .auth-close-text:hover {
+            color: #0f172a;
+        }
+
+        @media print {
+            .no-export { display: none !important; }
+            .lock-banner { display: none !important; }
+            .btn-clear-sig { display: none !important; }
+            body, html { height: auto; background-color: #fff; padding: 0; }
+            .page-wrapper { width: 100%; padding: 0; }
+            .nota-container { max-width: 100%; box-shadow: none; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- MODAL PIN KUNCI MEWAH -->
+<div id="auth-modal">
+    <div class="auth-card">
+        <div class="auth-icon-lock">🔐</div>
+        <h3>Otorisasi Keamanan</h3>
+        <div class="auth-subtitle" id="auth-subtitle-text">Masukkan PIN 6-digit untuk membuka kunci nota</div>
+        
+        <div class="pin-dot-container" id="dot-container">
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+            <div class="pin-dot"></div>
+        </div>
+
+        <div class="num-pad">
+            <button type="button" class="num-btn" onclick="addPin('1')">1</button>
+            <button type="button" class="num-btn" onclick="addPin('2')">2</button>
+            <button type="button" class="num-btn" onclick="addPin('3')">3</button>
+            <button type="button" class="num-btn" onclick="addPin('4')">4</button>
+            <button type="button" class="num-btn" onclick="addPin('5')">5</button>
+            <button type="button" class="num-btn" onclick="addPin('6')">6</button>
+            <button type="button" class="num-btn" onclick="addPin('7')">7</button>
+            <button type="button" class="num-btn" onclick="addPin('8')">8</button>
+            <button type="button" class="num-btn" onclick="addPin('9')">9</button>
+            <button type="button" class="num-btn action-clear" onclick="clearPin()">C</button>
+            <button type="button" class="num-btn" onclick="addPin('0')">0</button>
+            <button type="button" class="num-btn action-ok" onclick="checkPin()">OK</button>
+        </div>
+
+        <button type="button" class="auth-close-text" onclick="closeAuthModal()">Batal</button>
+    </div>
+</div>
+
+<div class="page-wrapper">
+    <div class="nota-container" id="nota-content">
+        <div class="outer-border">
+            
+            <!-- Banner Indikator Nota Terkunci -->
+            <div class="lock-banner" id="lock-banner">
+                🔒 Mode Tanda Tangan: Rincian nota terkunci & tidak dapat diubah.
+            </div>
+
+            <!-- Header -->
+            <div class="header">
+                <h1>Nota Pembayaran<br>JanStore22</h1>
+                
+                <div class="action-buttons no-export">
+                    <button type="button" class="btn-export btn-lock" id="btn-toggle-lock" title="Kunci data agar tidak bisa diedit saat minta tanda tangan">
+                        🔒 Kunci Nota
+                    </button>
+                    <button type="button" class="btn-export" id="btn-pdf" title="Simpan sebagai dokumen PDF">
+                        📄 PDF
+                    </button>
+                    <button type="button" class="btn-export" id="btn-jpg" title="Simpan sebagai Gambar JPG">
+                        🖼️ JPG
+                    </button>
+                </div>
+            </div>
+
+            <!-- Customer Info -->
+            <div class="info-section">
+                <div class="info-left">
+                    <div class="info-row">
+                        <span class="info-label-left">Nama</span>
+                        <span class="info-colon">:</span>
+                        <input type="text" class="info-input lockable" placeholder="...">
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label-left">Tanggal</span>
+                        <span class="info-colon">:</span>
+                        <input type="text" class="info-input lockable" placeholder="...">
+                    </div>
+                </div>
+                <div class="info-right">
+                    <div class="info-row">
+                        <span class="info-label-right">No</span>
+                        <span class="info-colon">:</span>
+                        <input type="text" class="info-input lockable" placeholder="...">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Baris Kosong Pembatas -->
+            <div class="empty-row"></div>
+
+            <!-- Tabel Barang Interaktif -->
+            <div class="table-wrapper">
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th class="col-no">No</th>
+                            <th class="col-nama">Nama Barang</th>
+                            <th class="col-jumlah">Jumlah</th>
+                            <th class="col-harga">Harga / Pcs</th>
+                            <th class="col-total">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody id="table-body">
+                        <!-- Baris Pertama Generasi Awal -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Footer Section -->
+            <div class="footer-section">
+                <div class="payment-info">
+                    <div>
+                        <div class="payment-title">Metode Pembayaran:</div>
+                        <div class="payment-options">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="chk-cash"> Cash
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="chk-bank"> Bank
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Detail Rekening (Hanya tampil jika 'Bank' dicentang) -->
+                    <div class="bank-details-container" id="bank-details">
+                        <input type="text" class="account-input lockable" value="5875 4523 95">
+                        <textarea class="bank-details-input lockable">BCA&#10;Atas Nama : Jamal Ardi</textarea>
+                    </div>
+                </div>
+                
+                <div class="totals-section">
+                    <!-- Total Keseluruhan -->
+                    <div class="total-row">
+                        <span class="total-label">Total</span>
+                        <span style="margin-right: 4px;">:</span>
+                        <div class="currency-wrapper">
+                            <span class="currency-prefix">Rp.</span>
+                            <input type="text" class="table-input currency-input" id="grand-total" readonly tabIndex="-1">
+                        </div>
+                    </div>
+                    <!-- DP / Telah Bayar -->
+                    <div class="total-row">
+                        <span class="total-label">Dp / Telah Bayar</span>
+                        <span style="margin-right: 4px;">:</span>
+                        <div class="currency-wrapper">
+                            <span class="currency-prefix">Rp.</span>
+                            <input type="text" class="table-input currency-input lockable" id="dp-input" inputmode="numeric">
+                        </div>
+                    </div>
+                    <!-- Dynamic Label: Kurang Bayar / Kembalian -->
+                    <div class="total-row">
+                        <span class="total-label" id="remaining-label">Kurang Bayar</span>
+                        <span style="margin-right: 4px;">:</span>
+                        <div class="currency-wrapper">
+                            <span class="currency-prefix" id="remaining-prefix">Rp.</span>
+                            <input type="text" class="table-input currency-input" id="remaining-total" readonly tabIndex="-1">
+                        </div>
+                    </div>
+
+                    <div class="terimakasih-container">
+                        <span class="terimakasih-text">TerimaKasih</span>
+                        <div class="terimakasih-line"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Signature Section (Canvas TTD Coret Tangan) -->
+            <div class="signature-section">
+                <div class="signature-box">
+                    <span class="signature-title">Pemberi:</span>
+                    <div class="canvas-wrapper">
+                        <canvas id="canvas-pemberi" class="sig-canvas"></canvas>
+                        <button type="button" class="btn-clear-sig no-export" onclick="clearCanvas('canvas-pemberi')">Hapus</button>
+                    </div>
+                    <input type="text" class="signature-name-input lockable" placeholder="( Nama Pemberi )">
+                </div>
+                <div class="signature-box">
+                    <span class="signature-title">Penerima:</span>
+                    <div class="canvas-wrapper">
+                        <canvas id="canvas-penerima" class="sig-canvas"></canvas>
+                        <button type="button" class="btn-clear-sig no-export" onclick="clearCanvas('canvas-penerima')">Hapus</button>
+                    </div>
+                    <input type="text" class="signature-name-input lockable" placeholder="( Nama Penerima )">
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js').catch(err => console.log('SW Gagal:', err));
+    }
+
+    // Variabel Global PIN & Auth State
+    let enteredPin = "";
+    const CORRECT_PIN = "120500";
+    let isLocked = false;
+
+    // Fungsi Pengelolaan Modal PIN Mewah
+    function openAuthModal() {
+        enteredPin = "";
+        updatePinDots();
+        document.getElementById('auth-subtitle-text').textContent = "Masukkan PIN 6-digit untuk membuka kunci nota";
+        document.getElementById('auth-modal').classList.add('show');
+    }
+
+    function closeAuthModal() {
+        document.getElementById('auth-modal').classList.remove('show');
+        enteredPin = "";
+        updatePinDots();
+    }
+
+    function addPin(num) {
+        if (enteredPin.length < 6) {
+            enteredPin += num;
+            updatePinDots();
+            if (enteredPin.length === 6) {
+                setTimeout(checkPin, 150);
+            }
+        }
+    }
+
+    function clearPin() {
+        enteredPin = "";
+        updatePinDots();
+    }
+
+    function updatePinDots() {
+        const dots = document.querySelectorAll('.pin-dot');
+        dots.forEach((dot, index) => {
+            dot.classList.remove('error');
+            if (index < enteredPin.length) {
+                dot.classList.add('active');
+            } else {
+                dot.classList.remove('active');
+            }
+        });
+    }
+
+    function checkPin() {
+        if (enteredPin === CORRECT_PIN) {
+            closeAuthModal();
+            toggleLockMode(); // Buka kunci nota
+        } else {
+            const dots = document.querySelectorAll('.pin-dot');
+            dots.forEach(dot => dot.classList.add('error'));
+            document.getElementById('auth-subtitle-text').textContent = "❌ PIN Salah, Silakan Coba Lagi";
+            setTimeout(() => {
+                enteredPin = "";
+                updatePinDots();
+                document.getElementById('auth-subtitle-text').textContent = "Masukkan PIN 6-digit untuk membuka kunci nota";
+            }, 600);
+        }
+    }
+
+    // Inisialisasi Kanvas Tanda Tangan Coretan (Sentuhan / Mouse)
+    function initCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.drawImage(canvas, 0, 0);
+
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#000000';
+
+            ctx.drawImage(tempCanvas, 0, 0);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        setTimeout(resizeCanvas, 100);
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX = e.clientX;
+            let clientY = e.clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            }
+
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            const pos = getPos(e);
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            e.preventDefault();
+            const pos = getPos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        window.addEventListener('mouseup', stopDrawing);
+
+        canvas.addEventListener('touchstart', startDrawing, { passive: false });
+        canvas.addEventListener('touchmove', draw, { passive: false });
+        window.addEventListener('touchend', stopDrawing);
+    }
+
+    function clearCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+        initCanvas('canvas-pemberi');
+        initCanvas('canvas-penerima');
+
+        const tableBody = document.getElementById('table-body');
+        const maxRows = 25;
+        const container = document.getElementById('nota-content');
+
+        // Kontrol Checkbox Metode Pembayaran (Cash vs Bank)
+        const chkCash = document.getElementById('chk-cash');
+        const chkBank = document.getElementById('chk-bank');
+        const bankDetails = document.getElementById('bank-details');
+
+        chkCash.addEventListener('change', function () {
+            if (this.checked) {
+                chkBank.checked = false;
+                bankDetails.classList.remove('active');
+            }
+        });
+
+        chkBank.addEventListener('change', function () {
+            if (this.checked) {
+                chkCash.checked = false;
+                bankDetails.classList.add('active');
+            } else {
+                bankDetails.classList.remove('active');
+            }
+        });
+
+        // Fitur Lock / Unlock Nota
+        const btnToggleLock = document.getElementById('btn-toggle-lock');
+
+        window.toggleLockMode = function() {
+            isLocked = !isLocked;
+
+            if (isLocked) {
+                container.classList.add('is-locked');
+                btnToggleLock.innerHTML = '🔓 Buka Kunci';
+                btnToggleLock.classList.add('locked');
+
+                container.querySelectorAll('input:not(.signature-name-input), textarea').forEach(input => {
+                    input.setAttribute('data-was-readonly', input.hasAttribute('readonly'));
+                    input.setAttribute('readonly', 'true');
+                });
+            } else {
+                container.classList.remove('is-locked');
+                btnToggleLock.innerHTML = '🔒 Kunci Nota';
+                btnToggleLock.classList.remove('locked');
+
+                container.querySelectorAll('input:not(.signature-name-input), textarea').forEach(input => {
+                    if (input.getAttribute('data-was-readonly') !== 'true') {
+                        input.removeAttribute('readonly');
+                    }
+                });
+            }
+        }
+
+        btnToggleLock.addEventListener('click', function () {
+            if (isLocked) {
+                // Jika sudah terkunci, panggil modal PIN mewah
+                openAuthModal();
+            } else {
+                // Jika belum terkunci, langsung kunci
+                toggleLockMode();
+            }
+        });
+
+        function formatRupiah(value) {
+            let numberString = value.replace(/[^,\d]/g, '').toString();
+            let split = numberString.split(',');
+            let sisa = split[0].length % 3;
+            let rupiah = split[0].substr(0, sisa);
+            let ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+            if (ribuan) {
+                let separator = sisa ? '.' : '';
+                rupiah += separator + ribuan.join('.');
+            }
+
+            return split[1] !== undefined ? rupiah + ',' + split[1] : rupiah;
+        }
+
+        function unformatRupiah(value) {
+            if (!value) return 0;
+            return parseFloat(value.replace(/\./g, '').replace(',', '.')) || 0;
+        }
+
+        function reindexRows() {
+            const rows = tableBody.querySelectorAll('tr');
+            rows.forEach((tr, index) => {
+                const noCell = tr.querySelector('.col-no');
+                if (noCell) noCell.textContent = index + 1;
+            });
+        }
+
+        function calculateRemaining() {
+            let grandTotal = unformatRupiah(document.getElementById('grand-total').value);
+            let dpInput = document.getElementById('dp-input');
+            let dpValue = unformatRupiah(dpInput.value);
+            let remainingInput = document.getElementById('remaining-total');
+            let remainingPrefix = document.getElementById('remaining-prefix');
+            let remainingLabel = document.getElementById('remaining-label');
+
+            if (dpInput.value.trim() === '') {
+                remainingLabel.textContent = 'Kurang Bayar';
+                remainingInput.value = '';
+                remainingPrefix.style.display = 'inline';
+                remainingInput.classList.remove('lunas-status');
+                return;
+            }
+
+            let diff = grandTotal - dpValue;
+
+            if (diff > 0) {
+                remainingLabel.textContent = 'Kurang Bayar';
+                remainingPrefix.style.display = 'inline';
+                remainingInput.value = formatRupiah(Math.round(diff).toString());
+                remainingInput.classList.remove('lunas-status');
+            } else if (diff === 0) {
+                remainingLabel.textContent = 'Kurang Bayar';
+                remainingPrefix.style.display = 'none';
+                remainingInput.value = '✔ LUNAS';
+                remainingInput.classList.add('lunas-status');
+            } else {
+                remainingLabel.textContent = 'Kembalian';
+                remainingPrefix.style.display = 'inline';
+                remainingInput.value = formatRupiah(Math.round(Math.abs(diff)).toString());
+                remainingInput.classList.remove('lunas-status');
+            }
+        }
+
+        function calculateGrandTotal() {
+            let grandTotal = 0;
+            let hasItem = false;
+
+            document.querySelectorAll('.row-total-input').forEach(input => {
+                if (input.value.trim() !== '') {
+                    hasItem = true;
+                    grandTotal += unformatRupiah(input.value);
+                }
+            });
+
+            if (hasItem) {
+                document.getElementById('grand-total').value = formatRupiah(Math.round(grandTotal).toString());
+            } else {
+                document.getElementById('grand-total').value = '';
+            }
+
+            calculateRemaining();
+        }
+
+        function updateRowTotal(row) {
+            let qtyInput = row.querySelector('.qty-input');
+            let priceInput = row.querySelector('.price-input');
+            let totalInput = row.querySelector('.row-total-input');
+
+            let qty = parseFloat(qtyInput.value) || 0;
+            let price = unformatRupiah(priceInput.value);
+
+            if (qtyInput.value.trim() !== '' && priceInput.value.trim() !== '') {
+                let total = qty * price;
+                totalInput.value = formatRupiah(Math.round(total).toString());
+            } else {
+                totalInput.value = '';
+            }
+
+            calculateGrandTotal();
+        }
+
+        function removeRow(row) {
+            if (isLocked) return;
+            if (tableBody.children.length <= 1) {
+                row.querySelectorAll('input').forEach(i => i.value = '');
+                updateRowTotal(row);
+                return;
+            }
+            row.remove();
+            reindexRows();
+            calculateGrandTotal();
+        }
+
+        function createNewRow() {
+            let currentRowCount = tableBody.children.length;
+            if (currentRowCount >= maxRows) return null;
+
+            let rowCount = currentRowCount + 1;
+            let tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td class="col-no">${rowCount}</td>
+                <td class="col-nama"><input type="text" class="table-input left-align name-input lockable" ${isLocked ? 'readonly' : ''}></td>
+                <td class="col-jumlah"><input type="text" class="table-input qty-input lockable" inputmode="numeric" ${isLocked ? 'readonly' : ''}></td>
+                <td class="col-harga">
+                    <div class="currency-wrapper">
+                        <span class="currency-prefix">Rp.</span>
+                        <input type="text" class="table-input currency-input price-input lockable" inputmode="numeric" enterkeyhint="next" ${isLocked ? 'readonly' : ''}>
+                    </div>
+                </td>
+                <td class="col-total">
+                    <div class="currency-wrapper">
+                        <span class="currency-prefix">Rp.</span>
+                        <input type="text" class="table-input currency-input row-total-input" readonly tabIndex="-1">
+                    </div>
+                </td>
+            `;
+
+            tableBody.appendChild(tr);
+            attachRowEvents(tr);
+            return tr;
+        }
+
+        function attachRowEvents(row) {
+            let nameInput = row.querySelector('.name-input');
+            let priceInput = row.querySelector('.price-input');
+            let qtyInput = row.querySelector('.qty-input');
+
+            nameInput.addEventListener('keydown', function (e) {
+                if (isLocked) return;
+                if (e.key === 'Backspace' && this.value === '') {
+                    let prevRow = row.previousElementSibling;
+                    if (prevRow) {
+                        e.preventDefault();
+                        removeRow(row);
+                        let prevPriceInput = prevRow.querySelector('.price-input');
+                        if (prevPriceInput) prevPriceInput.focus();
+                    }
+                }
+            });
+
+            priceInput.addEventListener('input', function () {
+                if (isLocked) return;
+                let cursorPosition = this.selectionStart;
+                let originalLength = this.value.length;
+
+                this.value = formatRupiah(this.value);
+
+                let newLength = this.value.length;
+                cursorPosition = cursorPosition + (newLength - originalLength);
+                this.setSelectionRange(cursorPosition, cursorPosition);
+
+                updateRowTotal(row);
+            });
+
+            priceInput.addEventListener('keydown', function (e) {
+                if (isLocked) return;
+                if (e.key === 'Enter' || e.keyCode === 13) {
+                    e.preventDefault();
+
+                    let currentRow = this.closest('tr');
+                    let nextRow = currentRow.nextElementSibling;
+
+                    if (!nextRow) {
+                        nextRow = createNewRow();
+                    }
+
+                    if (nextRow) {
+                        let nextNameInput = nextRow.querySelector('.name-input');
+                        if (nextNameInput) nextNameInput.focus();
+                    }
+                }
+            });
+
+            qtyInput.addEventListener('input', function () {
+                if (isLocked) return;
+                this.value = this.value.replace(/[^0-9]/g, '');
+                updateRowTotal(row);
+            });
+        }
+
+        const dpInput = document.getElementById('dp-input');
+        dpInput.addEventListener('input', function () {
+            if (isLocked) return;
+            let cursorPosition = this.selectionStart;
+            let originalLength = this.value.length;
+
+            this.value = formatRupiah(this.value);
+
+            let newLength = this.value.length;
+            cursorPosition = cursorPosition + (newLength - originalLength);
+            this.setSelectionRange(cursorPosition, cursorPosition);
+
+            calculateRemaining();
+        });
+
+        createNewRow();
+
+        // --- SISTEM KONVERSI UNTUK MENCEGAH TEKS TERPOTONG SAAT EKSPOR ---
+        const elementToExport = document.getElementById('nota-content');
+
+        function convertInputsToDivs() {
+            const inputs = elementToExport.querySelectorAll('input[type="text"], textarea');
+            inputs.forEach(input => {
+                const div = document.createElement('div');
+                div.className = input.className;
+                div.style.cssText = window.getComputedStyle(input).cssText;
+                
+                div.style.whiteSpace = 'pre-wrap';
+                div.style.wordBreak = 'break-word';
+                div.style.display = 'flex';
+                div.style.alignItems = 'center';
+                
+                if (input.classList.contains('signature-name-input')) {
+                    div.style.justifyContent = 'center';
+                }
+
+                if (input.tagName.toLowerCase() === 'textarea') {
+                    div.innerText = input.value;
+                } else {
+                    div.innerText = input.value || input.placeholder || '';
+                }
+
+                input.dataset.originalDisplay = input.style.display;
+                input.style.display = 'none';
+                input.parentNode.insertBefore(div, input);
+                div.setAttribute('data-temp-div', 'true');
+            });
+        }
+
+        function restoreInputsFromDivs() {
+            const tempDivs = elementToExport.querySelectorAll('[data-temp-div="true"]');
+            tempDivs.forEach(div => div.remove());
+
+            const inputs = elementToExport.querySelectorAll('input[type="text"], textarea');
+            inputs.forEach(input => {
+                input.style.display = input.dataset.originalDisplay || 'block';
+            });
+        }
+
+        // 1. Ekspor ke PDF
+        document.getElementById('btn-pdf').addEventListener('click', function () {
+            const btnContainer = document.querySelector('.no-export');
+            btnContainer.style.display = 'none';
+
+            convertInputsToDivs();
+
+            const opt = {
+                margin:       5,
+                filename:     'Nota_Pembayaran.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a5', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(elementToExport).save().then(() => {
+                restoreInputsFromDivs();
+                btnContainer.style.display = 'flex';
+            }).catch(err => {
+                restoreInputsFromDivs();
+                btnContainer.style.display = 'flex';
+            });
+        });
+
+        // 2. Ekspor ke Gambar (JPG)
+        document.getElementById('btn-jpg').addEventListener('click', function () {
+            const btnContainer = document.querySelector('.no-export');
+            btnContainer.style.display = 'none';
+
+            convertInputsToDivs();
+            window.scrollTo(0, 0);
+
+            html2canvas(elementToExport, {
+                scale: 3,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Nota_Pembayaran.jpg';
+                link.href = canvas.toDataURL('image/jpeg', 0.95);
+                link.click();
+
+                restoreInputsFromDivs();
+                btnContainer.style.display = 'flex';
+            }).catch(err => {
+                console.error(err);
+                restoreInputsFromDivs();
+                btnContainer.style.display = 'flex';
+            });
+        });
+    });
+</script>
+
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "Nota Pembayaran JanStore22",
+  "short_name": "JanStore22 Nota",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#000000",
+  "icons": []
+}
